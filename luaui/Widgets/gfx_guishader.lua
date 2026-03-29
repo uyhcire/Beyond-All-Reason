@@ -1,6 +1,12 @@
 -- Intel GPU compatibility: Use a simplified shader path
 -- The complex derivative-based quad message passing doesn't work reliably on Intel GPUs
 local isIntelGPU = Platform ~= nil and Platform.gpuVendor == 'Intel'
+local isMacCoreGL = Platform ~= nil and (
+	Platform.osFamily == "MacOSX" or
+	Platform.glVendor == "Apple" or
+	(Platform.osName ~= nil and string.find(Platform.osName, "Mac", 1, true) ~= nil) or
+	(Platform.glVersion ~= nil and string.find(Platform.glVersion, "Metal", 1, true) ~= nil)
+)
 
 local widget = widget ---@type Widget
 
@@ -204,9 +210,63 @@ local function CreateShaders()
 	end
 
 	-- create blur shaders
+	local vertexShaderCode
 	local fragmentShaderCode
 
-	if isIntelGPU then
+	if isMacCoreGL then
+		vertexShaderCode = [[
+		#version 150
+		in vec4 apos;
+		in vec2 auv;
+
+		uniform mat4 transformMatrix;
+
+		out vec2 vTexCoord;
+
+		void main()
+		{
+			vTexCoord = auv;
+			gl_Position = transformMatrix * apos;
+		}
+		]]
+
+		fragmentShaderCode = [[
+		#version 150
+		uniform sampler2D tex2;
+		uniform sampler2D tex0;
+		uniform float ivsx;
+		uniform float ivsy;
+		uniform float blurScale;
+
+		in vec2 vTexCoord;
+		out vec4 fragColor;
+
+		void main()
+		{
+			float stencil = texture(tex2, vTexCoord).a;
+
+			if (stencil < 0.01)
+			{
+				discard;
+			}
+
+			vec4 sum = vec4(0.0);
+			vec2 offset = vec2(ivsx, ivsy) * 6.0 * blurScale;
+
+			sum += texture(tex0, vTexCoord) * 4.0;
+			sum += texture(tex0, vTexCoord + vec2(offset.x, 0.0)) * 2.0;
+			sum += texture(tex0, vTexCoord - vec2(offset.x, 0.0)) * 2.0;
+			sum += texture(tex0, vTexCoord + vec2(0.0, offset.y)) * 2.0;
+			sum += texture(tex0, vTexCoord - vec2(0.0, offset.y)) * 2.0;
+			sum += texture(tex0, vTexCoord + offset);
+			sum += texture(tex0, vTexCoord - offset);
+			sum += texture(tex0, vTexCoord + vec2(offset.x, -offset.y));
+			sum += texture(tex0, vTexCoord + vec2(-offset.x, offset.y));
+
+			fragColor = sum / 17.0;
+		}
+		]]
+	elseif isIntelGPU then
 		-- Intel GPUs: Use simple box blur with weighted distribution for quality
 		-- Avoids derivative functions (dFdx/dFdy) which are buggy on Intel drivers
 		fragmentShaderCode = [[
@@ -313,7 +373,7 @@ local function CreateShaders()
 		]]
 	end
 
-	blurShader = LuaShader({
+	local shaderParams = {
 		fragment = fragmentShaderCode,
 
 		uniformInt = {
@@ -326,7 +386,13 @@ local function CreateShaders()
 			ivsy = 0,
 			blurScale = 1,
 		}
-	}, "guishader blurShader")
+	}
+
+	if vertexShaderCode ~= nil then
+		shaderParams.vertex = vertexShaderCode
+	end
+
+	blurShader = LuaShader(shaderParams, "guishader blurShader")
 
 
 	if not blurShader:Initialize() then

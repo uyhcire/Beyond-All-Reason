@@ -15,7 +15,38 @@
 Spring.SetTeamColor(Spring.GetGaiaTeamID(), 0.3, 0.3, 0.3)
 
 local spSendCommands = Spring.SendCommands
+local spGetConfigString = Spring.GetConfigString
+local spSetConfigString = Spring.SetConfigString
 spSendCommands("ctrlpanel " .. LUAUI_DIRNAME .. "ctrlpanel.txt")
+
+local function sanitizeFontConfig(value, fallback)
+	if type(value) ~= "string" or value == "" then
+		return fallback
+	end
+
+	value = value:gsub("\\", "/")
+	value = value:gsub("^fonts/", "")
+	value = value:gsub("^monospaced/", "")
+
+	if value == "" or value:find("/") then
+		return fallback
+	end
+
+	return value
+end
+
+local function normalizeFontConfig(key, fallback)
+	local current = spGetConfigString(key, fallback)
+	local sanitized = sanitizeFontConfig(current, fallback)
+
+	if sanitized ~= current then
+		spSetConfigString(key, sanitized)
+	end
+end
+
+normalizeFontConfig("bar_font", "Poppins-Regular.otf")
+normalizeFontConfig("bar_font2", "Exo2-SemiBold.otf")
+normalizeFontConfig("bar_font3", "SourceCodePro-Medium.otf")
 
 VFS.Include("init.lua", nil, VFS.ZIP)
 

@@ -22,9 +22,25 @@ local spGetViewGeometry = Spring.GetViewGeometry
 
 local vsx,vsy = spGetViewGeometry()
 
-local defaultFont = "fonts/" .. Spring.GetConfigString("bar_font", "Poppins-Regular.otf")
-local defaultFont2 = "fonts/" .. Spring.GetConfigString("bar_font2", "Exo2-SemiBold.otf")
-local defaultFont3 = "fonts/monospaced/" .. Spring.GetConfigString("bar_font3", "SourceCodePro-Medium.otf")
+local function sanitizeFontConfig(value, fallback)
+	if type(value) ~= "string" or value == "" then
+		return fallback
+	end
+
+	value = value:gsub("\\", "/")
+	value = value:gsub("^fonts/", "")
+	value = value:gsub("^monospaced/", "")
+
+	if value == "" or value:find("/") then
+		return fallback
+	end
+
+	return value
+end
+
+local defaultFont = "fonts/" .. sanitizeFontConfig(Spring.GetConfigString("bar_font", "Poppins-Regular.otf"), "Poppins-Regular.otf")
+local defaultFont2 = "fonts/" .. sanitizeFontConfig(Spring.GetConfigString("bar_font2", "Exo2-SemiBold.otf"), "Exo2-SemiBold.otf")
+local defaultFont3 = "fonts/monospaced/" .. sanitizeFontConfig(Spring.GetConfigString("bar_font3", "SourceCodePro-Medium.otf"), "SourceCodePro-Medium.otf")
 
 local defaultSize = 34
 

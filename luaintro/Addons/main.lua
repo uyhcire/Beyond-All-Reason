@@ -16,6 +16,12 @@ local showTipBackground = false	-- false = tips shown below the loading bar
 
 local gameID
 local usingIntelPotato = false
+local isMacCoreGL = Platform ~= nil and (
+	Platform.osFamily == "MacOSX" or
+	Platform.glVendor == "Apple" or
+	(Platform.osName ~= nil and string.find(Platform.osName, "Mac", 1, true) ~= nil) or
+	(Platform.glVersion ~= nil and string.find(Platform.glVersion, "Metal", 1, true) ~= nil)
+)
 local infolog = VFS.LoadFile("infolog.txt")
 if infolog then
 	local function lines(str)
@@ -295,44 +301,107 @@ local function CreateShaders()
     end
 
     -- create blur shaders
-    blurShader = gl.CreateShader({
-        fragment = [[
-		#version 150 compatibility
-        uniform sampler2D tex2;
-        uniform sampler2D tex0;
-        uniform float intensity;
+    local shaderParams
 
-        void main(void)
-        {
-            vec2 texCoord = vec2(gl_TextureMatrix[0] * gl_TexCoord[0]);
-            float stencil = texture2D(tex2, texCoord).a;
-            if (stencil<0.01)
+    if isMacCoreGL then
+        shaderParams = {
+            vertex = [[
+			#version 150
+			in vec4 apos;
+			in vec2 auv;
+
+			uniform mat4 transformMatrix;
+
+			out vec2 vTexCoord;
+
+			void main()
+			{
+				vTexCoord = auv;
+				gl_Position = transformMatrix * apos;
+			}
+		]],
+            fragment = [[
+			#version 150
+			uniform sampler2D tex2;
+			uniform sampler2D tex0;
+			uniform float intensity;
+
+			in vec2 vTexCoord;
+			out vec4 fragColor;
+
+			void main()
+			{
+				float stencil = texture(tex2, vTexCoord).a;
+				if (stencil < 0.01)
+				{
+					fragColor = texture(tex0, vTexCoord);
+					return;
+				}
+
+				vec3 color = vec3(0.0);
+				float sum = 0.0;
+				for (int i = -1; i <= 1; ++i) {
+					for (int j = -1; j <= 1; ++j) {
+						vec2 samplingCoords = vTexCoord + vec2(i, j) * intensity;
+						float samplingCoordsOk = float(all(greaterThanEqual(samplingCoords, vec2(0.0))) && all(lessThanEqual(samplingCoords, vec2(1.0))));
+						color += texture(tex0, samplingCoords).rgb * samplingCoordsOk;
+						sum += samplingCoordsOk;
+					}
+				}
+
+				fragColor = vec4(color / max(sum, 1.0), 1.0);
+			}
+		]],
+            uniformInt = {
+                tex0 = 0,
+                tex2 = 2,
+            },
+            uniformFloat = {
+                intensity = blurIntensity,
+            }
+        }
+    else
+        shaderParams = {
+            fragment = [[
+			#version 150 compatibility
+            uniform sampler2D tex2;
+            uniform sampler2D tex0;
+            uniform float intensity;
+
+            void main(void)
             {
-                gl_FragColor = texture2D(tex0, texCoord);
-                return;
-            }
-            gl_FragColor = vec4(0.0,0.0,0.0,1.0);
+                vec2 texCoord = vec2(gl_TextureMatrix[0] * gl_TexCoord[0]);
+                float stencil = texture2D(tex2, texCoord).a;
+                if (stencil<0.01)
+                {
+                    gl_FragColor = texture2D(tex0, texCoord);
+                    return;
+                }
+                gl_FragColor = vec4(0.0,0.0,0.0,1.0);
 
-            float sum = 0.0;
-            for (int i = -1; i <= 1; ++i)
-                for (int j = -1; j <= 1; ++j) {
-                    vec2 samplingCoords = texCoord + vec2(i, j) * intensity;
-                    float samplingCoordsOk = float( all( greaterThanEqual(samplingCoords, vec2(0.0)) ) && all( lessThanEqual(samplingCoords, vec2(1.0)) ) );
-                    gl_FragColor.rgb += texture2D(tex0, samplingCoords).rgb * samplingCoordsOk;
-                    sum += samplingCoordsOk;
+                float sum = 0.0;
+                for (int i = -1; i <= 1; ++i)
+                    for (int j = -1; j <= 1; ++j) {
+                        vec2 samplingCoords = texCoord + vec2(i, j) * intensity;
+                        float samplingCoordsOk = float( all( greaterThanEqual(samplingCoords, vec2(0.0)) ) && all( lessThanEqual(samplingCoords, vec2(1.0)) ) );
+                        gl_FragColor.rgb += texture2D(tex0, samplingCoords).rgb * samplingCoordsOk;
+                        sum += samplingCoordsOk;
+                }
+                gl_FragColor.rgb /= sum;
             }
-            gl_FragColor.rgb /= sum;
-        }
-    ]],
+        ]],
 
-        uniformInt = {
-            tex0 = 0,
-            tex2 = 2,
-        },
-        uniformFloat = {
-            intensity = blurIntensity,
+            uniformInt = {
+                tex0 = 0,
+                tex2 = 2,
+            },
+            uniformFloat = {
+                intensity = blurIntensity,
+            }
         }
-    })
+    end
+
+    blurShader = gl.CreateShader(shaderParams)
 
     if (blurShader == nil) then
         --Spring.Log(widget:GetInfo().name, LOG.ERROR, "guishader blurShader: shader error: "..gl.GetShaderLog())
@@ -532,7 +601,7 @@ function addon.DrawLoadScreen()
 			DrawStencilTexture()
 		end
 
-		if next(guishaderRects) or next(guishaderDlists) then
+		if (next(guishaderRects) or next(guishaderDlists)) and blurShader and screencopy and blurtex and blurtex2 then
 
 			gl.Texture(false)
 			gl.Color(1,1,1,1)

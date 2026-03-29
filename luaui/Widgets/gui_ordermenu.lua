@@ -991,7 +991,7 @@ function widget:DrawScreen()
 		if not ordermenuBgTex then
 			ordermenuBgTex = gl.CreateTexture(math_floor(width*vsx), math_floor(height*vsy), {
 				target = GL.TEXTURE_2D,
-				format = GL.ALPHA,
+				format = GL.RGBA8,
 				fbo = true,
 			})
 			if ordermenuBgTex then
@@ -1001,7 +1001,7 @@ function widget:DrawScreen()
 		if not ordermenuTex then
 			ordermenuTex = gl.CreateTexture(math_floor(width*vsx)*(vsy<1400 and 2 or 1), math_floor(height*vsy)*(vsy<1400 and 2 or 1), {	--*(vsy<1400 and 2 or 1)
 				target = GL.TEXTURE_2D,
-				format = GL.ALPHA,
+				format = GL.RGBA8,
 				fbo = true,
 			})
 		end

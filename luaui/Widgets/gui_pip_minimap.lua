@@ -6,9 +6,13 @@
 --   - No minimize button (always visible)
 --   - Calls DrawInMiniMap overlays from other widgets during R2T rendering
 
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
+
 pipNumber = 0  -- Triggers minimap mode in gui_pip.lua
 
-VFS.Include("LuaUI/Widgets/gui_pip.lua")
+if hasFullGL4 then
+	VFS.Include("LuaUI/Widgets/gui_pip.lua")
+end
 
 
 -- Override GetInfo to change the name and layer
@@ -21,7 +25,7 @@ widget.GetInfo = function()
 		date      = "January 2026",
 		license   = "GNU GPL, v2 or later",
 		layer     = -99000,
-		enabled   = true,
+		enabled   = false,
 		handler   = true,
 	}
 end

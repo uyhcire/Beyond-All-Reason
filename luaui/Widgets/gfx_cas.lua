@@ -2,6 +2,8 @@ if gl.CreateShader == nil then
 	return
 end
 
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
+
 local widget = widget ---@type Widget
 
 function widget:GetInfo()
@@ -10,7 +12,7 @@ function widget:GetInfo()
 		desc	  = "Spring port of AMD FidelityFX' Contrast Adaptive Sharpen (CAS)",
 		author	  = "martymcmodding, ivand",
 		layer	  = 2000,
-		enabled   = true,
+		enabled   = hasFullGL4,
 	}
 end
 
@@ -178,6 +180,10 @@ local function UpdateShader()
 end
 
 function widget:Initialize()
+	if not hasFullGL4 then
+		widgetHandler:RemoveWidget()
+		return
+	end
 
 	if gl.CreateShader == nil then
 		spEcho("CAS: createshader not supported, removing")

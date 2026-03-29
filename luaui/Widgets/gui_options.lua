@@ -114,9 +114,38 @@ local continuouslyClean = Spring.GetConfigInt("ContinuouslyClearMapmarks", 0) ==
 local anonymousMode = Spring.GetModOptions().teamcolors_anonymous_mode
 --local anonymousTeamColor = {Spring.GetConfigInt("anonymousColorR", 255)/255, Spring.GetConfigInt("anonymousColorG", 0)/255, Spring.GetConfigInt("anonymousColorB", 0)/255}
 
-local fontfile = "fonts/" .. Spring.GetConfigString("bar_font", "Poppins-Regular.otf")
-local fontfile2 = "fonts/" .. Spring.GetConfigString("bar_font2", "Exo2-SemiBold.otf")
-local fontfile3 = "fonts/" .. Spring.GetConfigString("bar_font3", "SourceCodePro-Medium.otf")
+local function sanitizeFontConfig(value, fallback)
+	if type(value) ~= "string" or value == "" then
+		return fallback
+	end
+
+	value = value:gsub("\\", "/")
+	value = value:gsub("^fonts/", "")
+	value = value:gsub("^monospaced/", "")
+
+	if value == "" or value:find("/") then
+		return fallback
+	end
+
+	return value
+end
+
+local function normalizeFontListPath(path)
+	if type(path) ~= "string" or path == "" then
+		return nil
+	end
+
+	path = path:gsub("\\", "/")
+
+	return path:match("^fonts/(.+)$")
+		or path:match(".+/fonts/(.+)$")
+		or path:match("([^/]+)$")
+		or path
+end
+
+local fontfile = "fonts/" .. sanitizeFontConfig(Spring.GetConfigString("bar_font", "Poppins-Regular.otf"), "Poppins-Regular.otf")
+local fontfile2 = "fonts/" .. sanitizeFontConfig(Spring.GetConfigString("bar_font2", "Exo2-SemiBold.otf"), "Exo2-SemiBold.otf")
+local fontfile3 = "fonts/" .. sanitizeFontConfig(Spring.GetConfigString("bar_font3", "SourceCodePro-Medium.otf"), "SourceCodePro-Medium.otf")
 
 local vsx, vsy = Spring.GetViewGeometry()
 local fontfileScale = (0.5 + (vsx * vsy / 5700000))
@@ -308,7 +337,7 @@ local function setEngineFont()
 	Spring.SetConfigInt("FontOutlineWidth", fontfileOutlineSize * fontfileScale * relativesize * 0.85)
 	Spring.SetConfigInt("FontOutlineWeight", 2)
 
-	Spring.SendCommands("font " .. Spring.GetConfigString("bar_font2", "Exo2-SemiBold.otf"))
+	Spring.SendCommands("font " .. sanitizeFontConfig(Spring.GetConfigString("bar_font2", "Exo2-SemiBold.otf"), "Exo2-SemiBold.otf"))
 
 	-- set spring engine default font cause it cant thee game archive fonts on launch
 	Spring.SetConfigString("SmallFontFile", "FreeSansBold.otf")
@@ -6499,13 +6528,14 @@ function init()
 		local files = VFS.DirList('fonts', '*')
 		fontOption = {}
 		for k, file in ipairs(files) do
-			local name = string.sub(file, 7)
+			local relativeFile = normalizeFontListPath(file)
+			local name = relativeFile
 			local ext = string.sub(name, string.len(name) - 2)
 			if ext == 'otf' or ext == 'ttf' or ext == 'ttc' then
 				name = string.sub(name, 1, string.len(name) - 4)
 				if not fontsn[name:lower()] then
 					fonts[#fonts + 1] = name
-					fontsFull[#fontsFull + 1] = string.sub(file, 7)
+					fontsFull[#fontsFull + 1] = relativeFile
 					fontsn[name:lower()] = true
 					local fontScale = (0.5 + (vsx * vsy / 5700000))
 					fontOption[#fonts] = gl.LoadFont("fonts/" .. fontsFull[#fontsFull], 20 * fontScale, 5 * fontScale, 1.5)
@@ -6515,12 +6545,12 @@ function init()
 
 		options[getOptionByID('font')].options = fonts
 		options[getOptionByID('font')].optionsFont = fontsFull
-		local fname = Spring.GetConfigString("bar_font", "Poppins-Regular.otf"):lower()
+		local fname = sanitizeFontConfig(Spring.GetConfigString("bar_font", "Poppins-Regular.otf"), "Poppins-Regular.otf"):lower()
 		options[getOptionByID('font')].value = getSelectKey(getOptionByID('font'), string.sub(fname, 1, string.len(fname) - 4))
 
 		options[getOptionByID('font2')].options = fonts
 		options[getOptionByID('font2')].optionsFont = fontsFull
-		local fname = Spring.GetConfigString("bar_font2", "Exo2-SemiBold.otf"):lower()
+		local fname = sanitizeFontConfig(Spring.GetConfigString("bar_font2", "Exo2-SemiBold.otf"), "Exo2-SemiBold.otf"):lower()
 		options[getOptionByID('font2')].value = getSelectKey(getOptionByID('font2'), string.sub(fname, 1, string.len(fname) - 4))
 	end
 

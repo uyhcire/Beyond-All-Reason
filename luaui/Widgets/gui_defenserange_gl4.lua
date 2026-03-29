@@ -1,6 +1,7 @@
 include("keysym.h.lua")
 
 local widget = widget ---@type Widget
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
 
 function widget:GetInfo()
 	return {
@@ -10,7 +11,7 @@ function widget:GetInfo()
 		date      = "2021.04.26",
 		license   = "Lua: GPLv2, GLSL: (c) Beherith (mysterme@gmail.com)",
 		layer     = -100,
-		enabled   = true,
+		enabled   = hasFullGL4,
 		depends   = {'gl4'},
 	}
 end
@@ -580,6 +581,15 @@ local function initGL4()
 end
 
 function widget:Initialize()
+	if not hasFullGL4 then
+		widgetHandler:RemoveWidget()
+		return
+	end
+	if not gl.CreateShader or not gl.GetVBO or not gl.GetVAO then
+		widgetHandler:RemoveWidget()
+		return
+	end
+
 	initUnitList()
 
 	if initGL4() == false then

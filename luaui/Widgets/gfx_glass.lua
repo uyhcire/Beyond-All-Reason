@@ -2,6 +2,8 @@ if gl.CreateShader == nil or Spring.GetSpectatingState() then
 	return
 end
 
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
+
 local widget = widget ---@type Widget
 
 function widget:GetInfo()
@@ -10,7 +12,7 @@ function widget:GetInfo()
 		desc	  = "Very psychedelic",
 		author	  = "Beherith",
 		layer	  = 1900,
-		enabled   = true,
+		enabled   = hasFullGL4,
 	}
 end
 
@@ -240,6 +242,10 @@ end
 if next(glasstriggerfeaturedefsids) == nil then return end
 
 function widget:Initialize()
+	if not hasFullGL4 then
+		widgetHandler:RemoveWidget()
+		return
+	end
 	if Spring.Utilities.Gametype.IsSinglePlayer ~= true then
 		widgetHandler:RemoveWidget()
 		return 

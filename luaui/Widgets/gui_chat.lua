@@ -1814,7 +1814,7 @@ end
 
 function widget:DrawScreen()
 	if chobbyInterface then return end
-	if not chatLines[1] and not consoleLines[1] then return end
+	if not showTextInput and not chatLines[1] and not consoleLines[1] then return end
 
 	local _, ctrl, _, _ = Spring.GetModKeyState()
 	local x,y,b = spGetMouseState()
@@ -1963,7 +1963,7 @@ function widget:DrawScreen()
 		if texWidth > 0 and texHeight > 0 then
 			uiTex = gl.CreateTexture(texWidth, texHeight, {
 				target = GL.TEXTURE_2D,
-				format = GL.ALPHA,
+				format = GL.RGBA8,
 				fbo = true,
 			})
 		end

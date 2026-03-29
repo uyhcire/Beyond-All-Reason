@@ -1,6 +1,7 @@
 local devUI = Spring.Utilities.ShowDevUI()
 local isSinglePlayer = Spring.Utilities.Gametype.IsSinglePlayer()
 local isSpectator = Spring.GetSpectatingState()
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
 
 pipNumber = pipNumber or 1
 
@@ -7150,6 +7151,14 @@ local function RegisterMinimapWGAPI()
 end
 
 function widget:Initialize()
+	if not hasFullGL4 then
+		widgetHandler:RemoveWidget()
+		return
+	end
+	if not gl.CreateShader or not gl.GetVBO or not gl.GetVAO then
+		widgetHandler:RemoveWidget()
+		return
+	end
 	
 	-- Create seismic ping display lists
 	CreateSeismicPingDlists()

@@ -1,9 +1,13 @@
 -- This widget is a duplicate of gui_pip.lua
 -- It includes all the code from that widget to create a second independent PiP window
 
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
+
 pipNumber = 2
 
-VFS.Include("LuaUI/Widgets/gui_pip.lua")
+if hasFullGL4 then
+	VFS.Include("LuaUI/Widgets/gui_pip.lua")
+end
 
 -- Override GetInfo to change the name and layer
 widget.GetInfo = function()

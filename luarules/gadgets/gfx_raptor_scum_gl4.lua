@@ -1,4 +1,5 @@
 local gadget = gadget ---@type Gadget
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
 
 function gadget:GetInfo()
 	return {
@@ -8,7 +9,7 @@ function gadget:GetInfo()
 		date = "2022.04.20",
 		license = "GNU GPL v2",
 		layer = -1,
-		enabled = true,
+		enabled = hasFullGL4,
 	}
 end
 
@@ -63,6 +64,10 @@ if gadgetHandler:IsSyncedCode() then
 	end
 
 	function gadget:Initialize()
+		if not hasFullGL4 then
+			return
+		end
+
 		local scumGenerators = {
 			raptor_hive = {radius = 800, growthrate = 0.8},
 			raptor_turret_basic_t3_v1 = {radius = 600, growthrate = 0.4},
@@ -1008,6 +1013,11 @@ elseif not Spring.Utilities.Gametype.IsScavengers() then	-- UNSYNCED
 
 
 	function gadget:Initialize()
+		if not hasFullGL4 then
+			gadgetHandler:RemoveGadget()
+			return
+		end
+
 		initGL4(shaderConfig, "scum")
 
 		gadgetHandler:AddSyncAction("ScumCreated", HandleScumCreated)

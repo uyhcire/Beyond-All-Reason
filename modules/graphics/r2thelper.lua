@@ -40,16 +40,31 @@ local BlendTexRect = function(tex, x1, y1, x2, y2, customBlend)
 		customBlend = true
 	end
 	-- use this to render into the screen, for textures rendered with RenderToTextureBlend
-	if customBlend then
-		gl.Blending(GL.ONE, GL.ONE_MINUS_SRC_ALPHA)
-	end
-	gl.Color(1, 1, 1, 1)
-	gl.Texture(tex)
-	gl.TexRect(x1, y1, x2, y2, false, true)
-	gl.Texture(false)
-	if customBlend then
-		gl.Blending(GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA)
-	end
+	-- Force a fresh pixel-space transform for the final blit so a leaking
+	-- caller matrix cannot collapse the whole HUD into a tiny corner.
+	gl.PushPopMatrix(GL.PROJECTION, GL.MODELVIEW, function()
+		local vsx, vsy = gl.GetViewSizes()
+
+		gl.MatrixMode(GL.PROJECTION)
+		gl.LoadIdentity()
+		gl.Ortho(0, vsx, 0, vsy, -1, 1)
+
+		gl.MatrixMode(GL.MODELVIEW)
+		gl.LoadIdentity()
+
+		if customBlend then
+			gl.Blending(GL.ONE, GL.ONE_MINUS_SRC_ALPHA)
+		end
+
+		gl.Color(1, 1, 1, 1)
+		gl.Texture(tex)
+		gl.TexRect(x1, y1, x2, y2, false, true)
+		gl.Texture(false)
+
+		if customBlend then
+			gl.Blending(GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA)
+		end
+	end)
 end
 
 

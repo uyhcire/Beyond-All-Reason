@@ -27,49 +27,54 @@ return {
 		Spring.GetConfigInt("HighResInfoTexture") and "#define HIGH_QUALITY\n" or "",
 		"#define MetalViewBrightness " .. tostring(Spring.GetConfigFloat("MetalViewBrightness", 1.0) or 1.0),
 	},
-	vertex = [[#version 130
-		varying vec2 texCoord;
+	vertex = [[
+	#version 150
+		in vec2 apos;
+		in vec2 auv;
+		out vec2 texCoord;
 
 		void main() {
-			texCoord = gl_MultiTexCoord0.st;
-			gl_Position = vec4(gl_Vertex.xyz, 1.0);
+			texCoord = auv;
+			gl_Position = vec4(apos, 0.0, 1.0);
 		}
 	]],
-	fragment = [[#version 130
+	fragment = [[
+	#version 150
 		uniform sampler2D tex0;
 		uniform sampler2D tex1;
-		varying vec2 texCoord;
+		in vec2 texCoord;
+		out vec4 fragColor;
 		
 		vec4 bicubicSample(sampler2D tex, vec2 UV){
 			vec2 texSize = textureSize(tex, 0);
 			vec2 texSizeInv = 0.33 / texSize;
 			vec4 result = vec4(0);
-			result += texture2D(tex, vec2(UV.x + texSizeInv.x, UV.y + texSizeInv.y));
-			result += texture2D(tex, vec2(UV.x - texSizeInv.x, UV.y + texSizeInv.y));
-			result += texture2D(tex, vec2(UV.x - texSizeInv.x, UV.y - texSizeInv.y));
-			result += texture2D(tex, vec2(UV.x + texSizeInv.x, UV.y - texSizeInv.y));
+			result += texture(tex, vec2(UV.x + texSizeInv.x, UV.y + texSizeInv.y));
+			result += texture(tex, vec2(UV.x - texSizeInv.x, UV.y + texSizeInv.y));
+			result += texture(tex, vec2(UV.x - texSizeInv.x, UV.y - texSizeInv.y));
+			result += texture(tex, vec2(UV.x + texSizeInv.x, UV.y - texSizeInv.y));
 			// mixdown:
 			return result * 0.25;
 		}
 
 		void main() {
 			// start with black
-			gl_FragColor  = vec4(0.0, 0.0, 0.0, 1.0);
+			fragColor = vec4(0.0, 0.0, 0.0, 1.0);
 			
 			// sample metal and extraction maps
 			vec4 metal = bicubicSample(tex0, texCoord);
-			vec4 extraction = texture2D(tex1, texCoord);
+			vec4 extraction = texture(tex1, texCoord);
 
 			// choose between red and cyan based on wether its being extracted
-			gl_FragColor.rgb = mix(vec3(0.0, 1.0, 0.6), vec3(0.9, 0, 0), extraction.r);
+			fragColor.rgb = mix(vec3(0.0, 1.0, 0.6), vec3(0.9, 0, 0), extraction.r);
 			
 			//Set it black if there is no metal here
-			gl_FragColor.rgb =  mix(vec3(0,0,0), gl_FragColor.rgb, metal.r);//step(0.05,metal.r));
+			fragColor.rgb = mix(vec3(0,0,0), fragColor.rgb, metal.r);//step(0.05,metal.r));
 			
 			//Constrol the brightness of it.
-			gl_FragColor.rgb =  mix(vec3(0,0,0), gl_FragColor.rgb, MetalViewBrightness * 1.0);
+			fragColor.rgb = mix(vec3(0,0,0), fragColor.rgb, MetalViewBrightness * 1.0);
 			
-			gl_FragColor.a = 0.25; // default 0.25 quick blend
+			fragColor.a = 0.25; // default 0.25 quick blend
 		}
 	]],
 	uniformInt = {

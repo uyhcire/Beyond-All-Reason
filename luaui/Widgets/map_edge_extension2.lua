@@ -1,5 +1,6 @@
 
 local widget = widget ---@type Widget
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
 
 function widget:GetInfo()
   return {
@@ -10,7 +11,7 @@ function widget:GetInfo()
     date      = "2020",
     license   = "GPL",
     layer     = 0,
-    enabled   = true,
+    enabled   = hasFullGL4,
   }
 end
 
@@ -521,6 +522,10 @@ local mirrorParams = {}
 
 
 function widget:Initialize()
+	if not hasFullGL4 then
+		widgetHandler:RemoveWidget()
+		return
+	end
 	if not gl.CreateShader then -- no shader support, so just remove the widget itself, especially for headless
 		widgetHandler:RemoveWidget()
 		return

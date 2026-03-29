@@ -1,4 +1,5 @@
 local isPotatoGpu = false
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
 local gpuMem = (Platform.gpuMemorySize and Platform.gpuMemorySize or 1000) / 1000
 if Platform ~= nil and Platform.gpuVendor == 'Intel' then
 	isPotatoGpu = true
@@ -17,7 +18,7 @@ function widget:GetInfo()
 		date      = "2018-05-13",
 		license   = "GNU GPL, v2 or later",
 		layer     = 99999,
-		enabled   = not isPotatoGpu,
+		enabled   = (not isPotatoGpu) and hasFullGL4,
 	}
 end
 
@@ -500,6 +501,10 @@ function widget:ViewResize(viewSizeX, viewSizeY)
 end
 
 function widget:Initialize()
+	if not hasFullGL4 then
+		RemoveMe("[BloomShader::Initialize] removing widget, full GL4 path required")
+		return
+	end
 
 	if glCreateShader == nil then
 		RemoveMe("[BloomShader::Initialize] removing widget, no shader support")

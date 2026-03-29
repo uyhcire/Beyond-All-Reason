@@ -5,14 +5,18 @@ return {
 	definitions = {
 		Spring.GetConfigInt("HighResInfoTexture") and "#define HIGH_QUALITY" or "",
 	},
-	vertex = [[#version 130
-		varying vec2 texCoord;
+	vertex = [[
+	#version 150
+		in vec2 apos;
+		in vec2 auv;
+		out vec2 texCoord;
 		void main() {
-			texCoord = gl_MultiTexCoord0.st;
-			gl_Position = vec4(gl_Vertex.xyz, 1.0);
+			texCoord = auv;
+			gl_Position = vec4(apos, 0.0, 1.0);
 		}
 	]],
-	fragment = [[#version 130
+	fragment = [[
+	#version 150
 	#ifdef HIGH_QUALITY
 		//#extension GL_ARB_texture_query_lod : enable
 	#endif
@@ -26,7 +30,8 @@ return {
 		uniform sampler2D tex1;
 		uniform sampler2D tex2;
 		uniform sampler2D tex3;
-		varying vec2 texCoord;
+		in vec2 texCoord;
+		out vec4 fragColor;
 	#ifdef HIGH_QUALITY
 		//! source: http://www.ozone3d.net/blogs/lab/20110427/glsl-random-generator/
 		float rand(const in vec2 n)
@@ -43,13 +48,13 @@ return {
 				// previously, offset was identical for all pixels, resulting in little gain from multisampling, makes offsets random for each texel fetch
 				vec2 off = vec2(time + float(i) * 0.234567); 
 				off = (vec2(rand(p.st + off.st), rand(p.ts - off.ts)) * 2.0 - 1.0) / texSize;
-				c += texture2D(tex, p + off);
+				c += texture(tex, p + off);
 			}
 			c *= 0.25;
 			return smoothstep(0.5, 1.0, c);
 		}
 	#else
-		#define getTexel texture2D
+		#define getTexel texture
 	#endif
 
 		const mat2 m = mat2(0.707107, -0.707107, 0.707107, 0.707107);
@@ -100,9 +105,9 @@ return {
 		}
 
 		void main() {
-			gl_FragColor  = vec4(0.0);
+			fragColor = vec4(0.0);
 			
-			float height = texture2D(tex3, texCoord).x;
+			float height = texture(tex3, texCoord).x;
 			float heightStatus = smoothstep(-3.0, 0.0, height);
 
 			vec2 radarJammer = getTexel(tex2, texCoord).rg;
@@ -112,23 +117,23 @@ return {
 
 			vec4 radarColor = mix(radarColor2 * radarEdge, radarColor1 * radarFull, radarJammer.r);
 
-			gl_FragColor += jamColor * radarJammer.g;
-			gl_FragColor += radarColor;// * hex2(64.0 * texCoord, 0.025, 0.2) * radarAnim(texCoord);
+			fragColor += jamColor * radarJammer.g;
+			fragColor += radarColor;// * hex2(64.0 * texCoord, 0.025, 0.2) * radarAnim(texCoord);
 
 			float los = getTexel(tex0, texCoord).r;
 			float airlos = getTexel(tex1, texCoord).r;
 			float losStatus = mix(los, airlos, 0.2);
 
-			gl_FragColor += losColor * losStatus;
+			fragColor += losColor * losStatus;
 
-			//gl_FragColor.rgb += alwaysColor.rgb * mix(hex2(64.0 * texCoord, 0.025, 0.2), 1.0, max(radarFull, losStatus));
+			//fragColor.rgb += alwaysColor.rgb * mix(hex2(64.0 * texCoord, 0.025, 0.2), 1.0, max(radarFull, losStatus));
 
 			float terraIncognitaStatus = 1.0 - max(radarFull, losStatus);
 			float terraIncognitaEffect = mix(diagLines2(texCoord), diagLines1(texCoord), heightStatus);
 			
-			gl_FragColor.rgb += alwaysColor.rgb * mix(1.0, terraIncognitaEffect, terraIncognitaStatus);
-
-			gl_FragColor.a = 0.03;
+			fragColor.rgb += alwaysColor.rgb * mix(1.0, terraIncognitaEffect, terraIncognitaStatus);
+			
+			fragColor.a = 0.03;
 		}
 	]],
 	uniformFloat = {

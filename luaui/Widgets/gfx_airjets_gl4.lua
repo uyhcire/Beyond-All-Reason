@@ -4,6 +4,7 @@
 
 --------------------------------------------OLD AIRJETS---------------------------
 local widget = widget ---@type Widget
+local hasFullGL4 = (Platform and Platform.glHaveGL4 == true)
 
 function widget:GetInfo()
 	return {
@@ -13,7 +14,7 @@ function widget:GetInfo()
 		date = "2021.05.16",
 		license = "GNU GPL v2",
 		layer = -1,
-		enabled = true,
+		enabled = hasFullGL4,
 	}
 end
 
@@ -766,7 +767,11 @@ function widget:PlayerChanged(playerID)
 end
 
 function widget:Initialize()
-	if not gl.CreateShader then -- no shader support, so just remove the widget itself, especially for headless
+	if not hasFullGL4 then
+		widgetHandler:RemoveWidget()
+		return
+	end
+	if not gl.CreateShader or not gl.GetVBO or not gl.GetVAO then -- no GL4 shader/VBO/VAO support, remove widget
 		widgetHandler:RemoveWidget()
 		return
 	end
